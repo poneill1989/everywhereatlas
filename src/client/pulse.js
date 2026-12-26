@@ -58,7 +58,11 @@ const GN = { book: () => ['file_download', { file_extension: 'pdf', file_name: '
 function google(n, v) { if (!GA || refuses) return; if (!gaOn) { if (held.length < 60) held.push([n, v]); return; } const m = GN[n] ? GN[n](v) : [n, v === undefined ? {} : typeof v === 'number' ? { value: v } : { detail: v }]; if (m) gtag('event', m[0], m[1]); }
 function gaStart() {
   if (gaOn || !GA || refuses || !counting) return; gaOn = true; window.dataLayer ??= []; const u = new URLSearchParams(location.search), kept = new URLSearchParams(); for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid']) if (u.get(k)) kept.set(k, u.get(k)); const clean = location.origin + location.pathname + (String(kept) ? `?${kept}` : '');
-  gtag('js', new Date()); gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' }); gtag('config', GA, { send_page_view: false, page_location: clean, allow_google_signals: false, allow_ad_personalization_signals: false }); gtag('event', 'page_view', { page_location: clean, page_title: document.title }); held.splice(0).forEach((x) => google(...x));
+  // Google's tag sends a page view of its own the moment it loads, before it has read any of this, and skips our 'config'.
+  // That counted everyone twice, with the full address and no word on consent. So it stays off until it reaches the line that lets it go.
+  const off = `ga-disable-${GA}`, quiet = { page_location: clean, allow_google_signals: false, allow_ad_personalization_signals: false }; window[off] = true;
+  gtag('js', new Date()); gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' }); gtag('set', quiet); gtag('config', GA, { ...quiet, send_page_view: false }); window.dataLayer.push(() => { window[off] = false; });
+  gtag('event', 'page_view', { page_title: document.title }); held.splice(0).forEach((x) => google(...x));
   const s = document.createElement('script'); s.async = true; s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA)}`; document.head.append(s);
 }
 function gaAsk() {
