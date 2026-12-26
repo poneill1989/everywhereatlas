@@ -8,15 +8,15 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'public/build');
 const r = await build({
   absWorkingDir: root,
-  entryPoints: { home: 'src/client/home.js', place: 'src/client/place.js', page: 'src/client/page.js', style: 'src/style.css' },
+  entryPoints: { home: 'src/client/home.js', place: 'src/client/place.js', page: 'src/client/page.js', admin: 'src/admin/admin.js', style: 'src/style.css', 'admin-style': 'src/admin/admin.css' },
   bundle: true, splitting: true, format: 'esm', minify: true, target: ['es2022', 'safari16'],
   outdir: 'public/build', entryNames: '[name]-[hash]', chunkNames: 'c-[hash]', assetNames: 'f-[hash]',
   loader: { '.woff2': 'file' }, metafile: true, legalComments: 'none', logLevel: 'warning',
 });
-const man = { js: {}, css: '', fonts: [] };
+const man = { js: {}, css: '', adminCss: '', fonts: [] };
 for (const [f, o] of Object.entries(r.metafile.outputs)) {
   const url = '/' + path.relative(path.join(root, 'public'), path.join(root, f)).split(path.sep).join('/');
-  if (o.entryPoint?.endsWith('.css')) man.css = url;
+  if (o.entryPoint?.endsWith('.css')) man[o.entryPoint.includes('admin') ? 'adminCss' : 'css'] = url;
   else if (o.entryPoint) man.js[path.basename(o.entryPoint, '.js')] = { url, needs: o.imports.filter((i) => i.kind === 'import-statement').map((i) => '/' + path.relative('public', i.path).split(path.sep).join('/')) };
   // the two faces every page opens with
   const src = Object.keys(o.inputs)[0] ?? '';

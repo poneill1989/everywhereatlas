@@ -5,15 +5,20 @@ import express from 'express';
 import compression from 'compression';
 import { places, bySlug, byKey } from './site/data.js';
 import * as pages from './site/pages.js';
+import { site } from './site/site.js';
+import { createBackOffice, PROBE } from './server/index.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const live = process.env.NODE_ENV === 'production';
-const port = Number(process.env.PORT) || 3000;
 const DAY = 86400;
+
+// Pages are the same for everyone, so each is made once and kept, until something in the admin's settings changes
+const kept = new Map();
+export const office = createBackOffice({ onChange: () => kept.clear() });
+const { live, port, proxyHops } = office.config;
 
 export const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 1); // Heroku's router sits in front
+app.set('trust proxy', proxyHops); // Heroku's router sits in front
 app.set('strict routing', false);
 
 app.get('/healthz', (req, res) => res.type('text').send('ok'));
@@ -24,9 +29,13 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use(office.watch);
+
+const TAG = ' https://*.googletagmanager.com', GA = ` https://*.google-analytics.com https://*.analytics.google.com${TAG}`; // only while Google Analytics is switched on
 app.use((req, res, next) => {
+  const ga = site.gaId ? GA : '';
   res.set({
-    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
+    'Content-Security-Policy': `default-src 'self'; script-src 'self'${ga && TAG}; img-src 'self' data: blob:${ga}; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'${ga}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'`,
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
@@ -37,6 +46,10 @@ app.use((req, res, next) => {
 
 app.use(compression({ filter: (req, res) => req.path.endsWith('.bin') || compression.filter(req, res) }));
 
+app.use('/admin', office.admin);
+app.post('/api/pulse', office.pulse);
+app.all('/api/pulse', (req, res) => res.status(405).set('Allow', 'POST').type('text').send('POST only'));
+
 const files = (dir, opts) => express.static(path.join(here, 'public', dir), { index: false, redirect: false, ...opts });
 app.use('/build', files('build', { maxAge: 365 * DAY * 1000, immutable: true })); // names carry a hash
 app.use('/g', files('g', { maxAge: 365 * DAY * 1000 })); // addresses carry ?v=
@@ -44,8 +57,6 @@ app.use('/i', files('i', { maxAge: 30 * DAY * 1000 }));
 app.use('/book', files('book', { maxAge: DAY * 1000 }));
 app.use(files('.', { maxAge: DAY * 1000 }));
 
-// Pages are the same for everyone, so each is made once and kept
-const kept = new Map();
 function page(req, res, id, make, status = 200) {
   let p = kept.get(id);
   if (!p) {
@@ -77,22 +88,27 @@ app.get('/compare', (req, res) => {
   page(req, res, `/compare?${a.key}&${b.key}`, () => pages.compare(a, b));
 });
 app.get('/about', (req, res) => page(req, res, '/about', pages.about));
+app.get('/favicon.ico', (req, res) => res.redirect(301, '/favicon.svg'));
+app.get('/privacy', (req, res) => page(req, res, '/privacy', () => pages.privacy(office.config)));
 app.get('/random', (req, res) => res.set('Cache-Control', 'no-store').redirect(302, places[Math.floor(Math.random() * places.length)].url));
-app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nAllow: /\nDisallow: /random\n\nSitemap: ${pages.SITE}/sitemap.xml\n`));
+app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nAllow: /\nDisallow: /random\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${site.url}/sitemap.xml\n`));
 app.get('/sitemap.xml', (req, res) => res.type('application/xml').send(pages.sitemap()));
 
 app.use((req, res) => {
+  if (PROBE.test(req.path)) { office.noteOnce('probe', req.clientIp, req.path.slice(0, 200)); return res.status(404).type('text').send('Not found'); }
   if (/\.\w{2,5}$/.test(req.path)) return res.status(404).type('text').send('Not found');
   page(req, res, '404', pages.missing, 404);
 });
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
   const status = err.status >= 400 && err.status < 500 ? err.status : 500;
-  if (status === 500) console.error(err);
+  if (status === 500) office.book.trouble('request failed', err, { p: req.path });
   res.status(status).type('text').send(status === 500 ? 'Something went wrong here. Please try again.' : 'That address could not be read.');
 });
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const server = app.listen(port, () => console.log(`Atlas of Everywhere is open at http://localhost:${port}`));
-  process.on('SIGTERM', () => server.close(() => process.exit(0)));
+  // Heroku gives thirty seconds: finish what is open, write down the last visits, and go
+  const stop = () => { server.close(); server.closeIdleConnections(); const t = setTimeout(() => process.exit(0), 9000); office.close().finally(() => { clearTimeout(t); setTimeout(() => process.exit(0), 200); }); };
+  process.once('SIGTERM', stop); process.once('SIGINT', stop);
 }

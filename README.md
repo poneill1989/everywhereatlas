@@ -1,7 +1,7 @@
 # Atlas of Everywhere
 
 The website of the book: 197 countries and 50 states on a globe you can turn, each with its own page.
-Node and Express, no database. Everything it needs is in this folder.
+Node and Express. Everything the pages need is in this folder; a small database keeps the visitor counts and the admin sign-in.
 
 ## Look at it here
 
@@ -10,7 +10,10 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:3000. Run `npm test` to check every page, link and picture.
+Then open http://localhost:3000. Run `npm test` to check every page, link and picture, and the admin on both kinds of storage.
+
+The admin is at http://localhost:3000/admin. On your own computer the first visit lets you choose the password.
+What it saves here goes into `storage/`, which is never uploaded.
 
 ## Put it on Heroku
 
@@ -18,6 +21,7 @@ Heroku installs the packages, runs `npm run build` and starts `node server.js` b
 
 ```bash
 heroku create your-app-name
+heroku addons:create heroku-postgresql:essential-0
 git push heroku main
 heroku domains:add atlas.patrickery.com
 heroku certs:auto:enable
@@ -28,21 +32,45 @@ Automatic certificates need a Basic dyno or better.
 
 The push is about 270 MB, mostly maps, so the first one takes a few minutes.
 
+Then choose the admin password: on heroku.com open the app, go to Settings, Config Vars, and add `ADMIN_PASSWORD`
+with at least 12 characters. The site restarts by itself and `/admin` is open to you.
+
+The database is a paid add-on, the smallest one Heroku sells. The site runs without it, but Heroku wipes the disk at
+least once a day, so the visitor counts and admin settings would be wiped with it. The admin warns you if that is the case.
+
 | Setting | What it does | If you leave it out |
 |---|---|---|
-| `SITE_URL` | The address used in sharing links and the sitemap | `https://atlas.patrickery.com` |
+| `ADMIN_PASSWORD` | The admin password. Changing it resets the password and signs everybody out | The admin stays shut |
+| `DATABASE_URL` | Set by the Postgres add-on | Saves to `storage/` |
+| `SITE_URL` | The address used in sharing links and the sitemap. The admin can change it too | `https://atlas.patrickery.com` |
+| `GA_MEASUREMENT_ID` | Turns on Google Analytics. The admin can do this too | Off |
+| `TIMEZONE` | Where a day begins and ends in the counts | `America/Los_Angeles` |
+| `TRUST_PROXY_HOPS` | How many servers stand in front of the site. Use 2 if you add Cloudflare | `1` |
+| `VISIT_MONTHS`, `LOG_DAYS`, `SECURITY_DAYS` | How long each is kept | 14 months, 14 days, 30 days |
+| `MAX_DB_MB` | Stops counting before the database is full | `500` |
 | `PORT` | Set by Heroku | `3000` |
+
+## The admin
+
+`/admin` shows visitors, which places they open, what they play with, how fast the site feels, errors, logs and sign-ins.
+Settings has two-step sign-in, backups, the site's address, Google Search and Google Analytics.
+
+- Forgot the password? Change `ADMIN_PASSWORD` in Config Vars.
+- Lost the phone? Use a spare code, which you get when you turn two-step sign-in on.
+- Visitors are counted without cookies, and their addresses are not kept with the counts. `/privacy` tells them what is counted.
 
 ## Where things are
 
 - `server.js`: the routes, headers and caching
 - `site/`: the pages, drawn on the server from `data/`
-- `src/`: the globe, the 3D land, the games and the styles, bundled into `public/build`
+- `server/`: the admin, sign-in, visit counting, logs, settings and backups
+- `src/`: the globe, the 3D land, the games and the styles, and the admin's screens, bundled into `public/build`
 - `data/`: the words and numbers of the book
 - `public/i`, `public/g`, `public/book`: pictures, globe data and the PDF
 - `tools/`: how the book was turned into data and pictures. Only `build.mjs` is needed to run the site; the Python scripts need the original PDF.
 
 ## Where it comes from
 
-Words, figures, maps and photographs are the book's; each page lists its picture credits. The 3D land uses
+Words, figures, maps and photographs are the book's; each page lists its picture credits. Thirty-two pictures the book had
+left blank were found on Wikimedia Commons; `tools/found-pictures.json` lists who made each one, its license and where it came from. The 3D land uses
 elevation from AWS Terrain Tiles, and the globe's borders use Natural Earth.

@@ -36,13 +36,14 @@ test('unknown and awkward addresses are answered kindly', async () => {
   assert.equal((await get('/country/%E0%A4%A')).status, 400);
   assert.equal((await get('/country/Japan')).headers.get('location'), '/country/japan');
   for (const u of ['/compare?a=x&b=y', '/compare?a=japan&b=japan', '/compare?a[]=1&b[c]=2', '/compare?a=%3Cscript%3E']) { const r = await get(u); assert.equal(r.status, 200, u); assert.doesNotMatch(await r.text(), /<script>%3C|a=<script/); }
+  assert.equal((await get('/favicon.ico')).headers.get('location'), '/favicon.svg');
   const r = await get('/random'); assert.equal(r.status, 302); assert.match(r.headers.get('location'), /^\/(country|state)\//);
 });
 test('private files are not served', async () => {
   for (const u of ['/server.js', '/package.json', '/data/places.json', '/../server.js', '/%2e%2e/server.js', '/.gitignore']) assert.notEqual((await get(u)).status, 200, u);
 });
 test('search engines and sharing get full addresses', async () => {
-  const map = await (await get('/sitemap.xml')).text(); assert.equal(map.match(/<loc>/g).length, 253); assert.match(map, /<loc>https:\/\/atlas\.patrickery\.com\/country\/japan<\/loc>/);
+  const map = await (await get('/sitemap.xml')).text(); assert.equal(map.match(/<loc>/g).length, 254); assert.match(map, /<loc>https:\/\/atlas\.patrickery\.com\/country\/japan<\/loc>/);
   assert.match(await (await get('/robots.txt')).text(), /Sitemap: https:\/\/atlas\.patrickery\.com\/sitemap\.xml/);
   const h = await (await get('/state/texas')).text(); assert.match(h, /property="og:image" content="https:\/\/atlas\.patrickery\.com\//);
 });

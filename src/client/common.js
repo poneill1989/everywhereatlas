@@ -1,4 +1,6 @@
 // Shared by every page: loading, search, menu, tooltips.
+import { hit, pulse } from './pulse.js';
+export { hit };
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -36,16 +38,18 @@ export async function openFinder(onPick) {
     input.addEventListener('input', draw);
     input.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = finder.hits.length; if (!n) return; finder.at = (finder.at + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; [...list.children].forEach((l, i) => l.setAttribute('aria-selected', i === finder.at)); }
-      if (e.key === 'Enter') { e.preventDefault(); const w = finder.hits[finder.at]; if (w) go(w); }
+      if (e.key === 'Enter') { e.preventDefault(); const w = finder.hits[finder.at]; if (w) { hit('search', 'found'); go(w); } }
     });
     const go = (w) => { if (finder.pick) { d.close(); finder.pick(w); } else location.href = w.u; };
-    list.addEventListener('click', (e) => { const a = e.target.closest('a'); if (!a || e.metaKey || e.ctrlKey) return; const w = finder.hits.find((x) => x.u === a.getAttribute('href')); if (w && finder.pick) { e.preventDefault(); go(w); } });
+    list.addEventListener('click', (e) => { const a = e.target.closest('a'); if (a) hit('search', 'found'); if (!a || e.metaKey || e.ctrlKey) return; const w = finder.hits.find((x) => x.u === a.getAttribute('href')); if (w && finder.pick) { e.preventDefault(); go(w); } });
     d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+    d.addEventListener('close', () => { if (input.value.trim() && !finder.hits.length) hit('search', 'not_found'); }); // whether, never what
     finder.draw = draw;
   }
   finder.pick = onPick; input.value = ''; finder.draw(); if (!d.open) d.showModal(); input.focus();
 }
 export function chrome(onPick) {
+  pulse();
   $$('[data-find]').forEach((b) => b.addEventListener('click', () => openFinder(onPick)));
   addEventListener('keydown', (e) => { if (e.key === '/' && !e.metaKey && !e.ctrlKey && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) { e.preventDefault(); openFinder(onPick); } });
   const b = $('.burger'), nav = $('#nav'); const set = (o) => { nav.classList.toggle('open', o); b.setAttribute('aria-expanded', o); };

@@ -2,3 +2,4 @@
 /tools/*.py
 /tools/lines.mjs
 /.claude
+/storage

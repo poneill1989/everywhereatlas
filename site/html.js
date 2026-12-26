@@ -1,6 +1,6 @@
 import { assets } from './data.js';
+import { site } from './site.js';
 
-export const SITE = (process.env.SITE_URL || 'https://atlas.patrickery.com').replace(/\/$/, '');
 const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => map[c]);
 export const json = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
@@ -28,21 +28,22 @@ const NAV = [['/#globe', 'Globe'], ['/places', 'All places'], ['/figures', 'Figu
 export function layout({ title, desc, path, body, js = 'page', cls = '', accent = '#0a2c4b', image = '/share.jpg', head = '', data = null, status = 200 }) {
   const a = assets(), j = a.js[js], full = title === 'Atlas of Everywhere' ? title : `${title} · Atlas of Everywhere`;
   return `<!doctype html>
-<html lang="en">
+<html lang="en"${site.gaId ? ` data-ga="${esc(site.gaId)}" data-ask="${esc(site.gaAsk)}"` : ''}${status === 404 ? ' data-lost' : ''}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(full)}</title>
 <meta name="description" content="${esc(desc)}">
-${status === 200 ? `<link rel="canonical" href="${SITE}${esc(path)}">` : '<meta name="robots" content="noindex">'}
+${status === 200 ? `<link rel="canonical" href="${site.url}${esc(path)}">` : '<meta name="robots" content="noindex">'}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Atlas of Everywhere">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${SITE}${esc(path)}">
-<meta property="og:image" content="${SITE}${image}">
+<meta property="og:url" content="${site.url}${esc(path)}">
+<meta property="og:image" content="${site.url}${image}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="${accent}">
+${site.verify ? `<meta name="google-site-verification" content="${esc(site.verify)}">` : ''}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -75,6 +76,6 @@ const footer = () => `<footer class="foot">
   <div class="wrap">
     <p class="foot-big">Atlas of Everywhere</p>
     <nav aria-label="Footer">${NAV.map(([u, t]) => `<a href="${u}">${t}</a>`).join('')}<a href="/random" rel="nofollow">Surprise me</a><a href="/book/atlas-of-everywhere.pdf" download>Download the book</a></nav>
-    <p>Figures and politics are as of December 2026. Text researched and written by Claude; mistakes will remain, so follow the sources where a number matters. Borders © OpenStreetMap contributors (ODbL) and Natural Earth. Elevation from AWS Terrain Tiles. <a href="/about#sources">All sources and picture credits</a></p>
+    <p>Figures and politics are as of December 2026. Text researched and written by Claude; mistakes will remain, so follow the sources where a number matters. Borders © OpenStreetMap contributors (ODbL) and Natural Earth. Elevation from AWS Terrain Tiles. <a href="/about#sources">All sources and picture credits</a>. <a href="/privacy">What we count</a></p>
   </div>
 </footer>`;

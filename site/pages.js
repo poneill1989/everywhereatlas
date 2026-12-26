@@ -1,9 +1,12 @@
 import { places, lists, howto, byKey, inContinent, CONTINENTS, ACCENT } from './data.js';
-import { SITE, esc, icon, img, flag, layout } from './html.js';
+import { esc, icon, img, flag, layout } from './html.js';
+import { site } from './site.js';
 import * as chart from './charts.js';
 import { METRICS, big, ordinal } from '../src/shared/metrics.js';
-export { SITE };
 
+// who made a picture; the ones found for this site also link to where they came from
+const credit = (x) => (x.from ? `<a href="${esc(x.from)}">${esc(x.by)}</a>` : esc(x.by ?? 'credit not given in the book'));
+const creditLine = (x) => `<li><b>${esc(x.name)}</b> ${credit(x)}</li>`;
 const countries = places.filter((p) => p.kind === 'country');
 const byName = new Map(places.map((p) => [(p.kind === 'state' ? 's:' : '') + p.name, p]));
 const link = (n) => (byName.get(n) ?? byName.get(`s:${n}`))?.url;
@@ -172,7 +175,7 @@ export function place(p) {
 
 <section class="sec go"><div class="wrap"><h2>${state ? 'States' : 'Countries'} nearby</h2><ul class="near">${p.near.map((k) => byKey.get(k)).map((n) => `<li><a href="${n.url}" style="--accent:${n.accent}">${n.thumb ? img(`thumb/${n.key}.webp`, '', ...n.thumb) : ''}<b>${esc(n.name)}</b></a></li>`).join('')}</ul>
   <p class="turn"><a href="${prev.url}" rel="prev">${icon('left')}<span><small>Page before</small>${esc(prev.name)}</span></a><a href="${next.url}" rel="next"><span><small>Next page</small>${esc(next.name)}</span>${icon('right')}</a></p>
-  <details class="credits"><summary>Picture credits for this page</summary><ul>${[...p.photos, ...p.things].filter((x) => x.img).map((x) => `<li><b>${esc(x.name)}</b> ${esc(x.by ?? 'credit not given in the book')}</li>`).join('')}</ul><p>From Wikimedia Commons, cropped and in some cases cut out from the background. Map data © OpenStreetMap contributors, Natural Earth, HydroRIVERS and GeoNames.${p.flag ? ' Flag from flagcdn.' : ''}</p></details>
+  <details class="credits"><summary>Picture credits for this page</summary><ul>${[...p.photos, ...p.things].filter((x) => x.img).map((x) => creditLine(x)).join('')}</ul><p>From Wikimedia Commons, cropped and in some cases cut out from the background. Map data © OpenStreetMap contributors, Natural Earth, HydroRIVERS and GeoNames.${p.flag ? (p.flagBy ? ` Flag by ${credit(p.flagBy)}, from Wikimedia Commons.` : ' Flag from flagcdn.') : ''}</p></details>
 </div></section>
 <dialog class="bigmap" aria-label="Map of ${esc(p.name)}"><div class="bigmap-in"></div><div class="bigmap-tools"><button type="button" data-z="1" aria-label="Closer">${icon('plus')}</button><button type="button" data-z="-1" aria-label="Further">${icon('minus')}</button><button type="button" data-close aria-label="Close the map">${icon('close')}</button></div></dialog>`;
   return layout({ title: state && byKey.has(p.slug) ? `${p.name}, USA` : p.name, desc: `${p.tagline}. Maps, a 3D model, figures, history and daily life in ${the(p)}.`, path: p.url, body, js: 'place', cls: 'place', accent: p.accent === '#b9740a' ? ACCENT.Africa : ACCENT[p.continent], image: `/i/map/${p.key}-s.webp`, data: rel ? { key: p.key, name: p.name, relief: rel, photos: p.photos.map((q) => q.name) } : null });
@@ -218,14 +221,27 @@ export function compare(a, b) {
 }
 
 export function about() {
+  const added = places.flatMap((p) => [...p.photos, ...p.things, p.flagBy]).filter((x) => x?.from).length;
   const rows = howto.map(([h, t]) => `<section${h === 'Sources' ? ' id="sources"' : ''}>${h ? `<h2>${esc(h)}</h2>` : ''}<p>${esc(t)}</p></section>`).join('');
-  const credits = places.map((p) => `<details><summary>${esc(p.name)}${p.kind === 'state' && p.name === 'Georgia' ? ' (state)' : ''}</summary><ul>${[...p.photos, ...p.things].filter((x) => x.img).map((x) => `<li><b>${esc(x.name)}</b> ${esc(x.by ?? 'credit not given in the book')}</li>`).join('')}</ul></details>`).join('');
+  const credits = places.map((p) => `<details><summary>${esc(p.name)}${p.kind === 'state' && p.name === 'Georgia' ? ' (state)' : ''}</summary><ul>${[...p.photos, ...p.things].filter((x) => x.img).map((x) => creditLine(x)).join('')}</ul></details>`).join('');
   return layout({ title: 'About', desc: 'How to read the atlas, how borders are drawn, and where every map, figure and picture comes from.', path: '/about', js: 'page', cls: 'plain about', body: `
 <section class="block first"><div class="wrap narrow"><h1>How to read it</h1>${rows}
-<section><h2>On this site</h2><p>The globe and the turning models use the book’s own map colors laid over the same public elevation data. Outlines on the globe are simplified, so for a border look at the map on the country’s page. The site sets no cookies and does not track you.</p></section>
-<section id="credits"><h2>Picture credits</h2><p>Photographs and objects come from Wikimedia Commons under the licenses named here. They were cropped, and the objects cut out from their backgrounds.</p><div class="credit-list">${credits}</div></section></div></section>` });
+<section><h2>On this site</h2><p>The globe and the turning models use the book’s own map colors laid over the same public elevation data. Outlines on the globe are simplified, so for a border look at the map on the country’s page. It counts visits without knowing who anyone is; <a href="/privacy">here is what it counts</a>.</p></section>
+<section id="credits"><h2>Picture credits</h2><p>Photographs and objects come from Wikimedia Commons under the licenses named here. They were cropped, and the objects cut out from their backgrounds. ${added} pictures that the book had left blank were found later for this site; their credits link to the originals.</p><div class="credit-list">${credits}</div></section></div></section>` });
+}
+
+// Every promise on this page is kept in server/analytics.js, server/logbook.js and src/client/pulse.js. Change them together.
+export function privacy({ logDays, securityDays, visitMonths }) {
+  const ga = site.gaId ? `<section><h2>Google Analytics</h2><p>This site also uses Google Analytics, which sets its own cookies and tells Google which pages you opened. ${site.gaAsk === 'none' ? '' : site.gaAsk === 'all' ? 'It stays off until you say yes. ' : 'In Europe it stays off until you say yes. '}Advertising features are turned off. If your browser asks sites not to track you, it is never loaded at all.</p><p class="row"><button class="btn" id="gachoice" type="button">Turn Google Analytics off for me</button></p><p id="ga-say" role="status"></p></section>` : '';
+  return layout({ title: 'What we count', desc: 'What this site counts, what it does not, and how to switch the counting off.', path: '/privacy', js: 'page', cls: 'plain about', body: `
+<section class="block first"><div class="wrap narrow"><h1>What we count</h1>
+<p class="lead">We like to know which places people open. We do not need to know who they are, so the site is built not to find out.</p>
+<section><h2>Counted</h2><p>The pages you open, how long you stay, the site that sent you, whether you are on a phone or a computer, which browser it is, and the time zone your clock is set to. Also which parts of the atlas you use: the globe, the games, the cabinet, the comparisons. If something breaks, we get the error message.</p></section>
+<section><h2>Not counted</h2><p>What you type into a search box. We learn only whether it found something. The counting uses no cookies. Your browser keeps a few notes to itself, such as your best score and the day you first came, and tells us only whether you have been here before.</p></section>
+<section><h2>Your internet address</h2><p>It is mixed with your browser’s name and a secret, and turned into a code that cannot be turned back. The secret is replaced every night, so nobody, including us, can tell that yesterday’s visitor and today’s are the same person. Counts are kept for ${visitMonths} months.</p><p>The server also keeps a logbook of requests for ${logDays} days, with the last part of each address left off. Full addresses are written down only for sign-ins to the admin and for attempts to break in, and are deleted after ${securityDays} days.</p></section>
+<section><h2>Your choice</h2><p>Switch the counting off for this browser whenever you like.</p><p class="row"><button class="btn" id="nocount" type="button">Do not count me</button></p><p id="nocount-say" role="status"></p></section>${ga}</div></section>` });
 }
 
 export const missing = () => layout({ title: 'Off the map', desc: 'This page does not exist.', path: '/404', js: 'page', cls: 'plain lost', status: 404, body: `<section class="block first"><div class="wrap narrow"><h1>Off the map</h1><p class="lead">The atlas has 247 places in it, and this isn’t one of them.</p><div class="row"><button type="button" class="btn" data-find>Find a place${icon('search')}</button>${button('/', 'Back to the globe', 'quiet')}</div></div></section>` });
 
-export const sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${['/', '/places', '/figures', '/compare', '/cabinet', '/about', ...places.map((p) => p.url)].map((u) => `<url><loc>${SITE}${u}</loc></url>`).join('\n')}\n</urlset>\n`;
+export const sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${['/', '/places', '/figures', '/compare', '/cabinet', '/about', '/privacy', ...places.map((p) => p.url)].map((u) => `<url><loc>${site.url}${u}</loc></url>`).join('\n')}\n</urlset>\n`;
