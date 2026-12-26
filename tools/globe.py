@@ -41,12 +41,16 @@ if __name__=='__main__':
     who=np.asarray(draw(items,4096,2048)); open(out+'/who.bin','wb').write(rle(who))
     us=np.asarray(draw([(i+1,p['polys']) for i,p in enumerate(states)],4096,2048)); open(out+'/states.bin','wb').write(rle(us))
     meta={'countries':[p['key'] for p in countries],'territories':extra,'states':[p['key'] for p in states]}
+    def over(r): # land that crosses the date line (Russia, Fiji) is joined up before it is measured
+        r=np.array(r,float); 
+        if np.ptp(r[:,0])>300: r[:,0]=np.where(r[:,0]<0,r[:,0]+360,r[:,0])
+        return r
     def spot(p):
-        q=max(p['polys'],key=lambda q:terrain.area(np.array(q[0],float))); a=np.array(q[0],float); c=georef.center_of([q]); x,y=a[:-1,0]*math.cos(math.radians(c[1])),a[:-1,1]; X,Y=a[1:,0]*math.cos(math.radians(c[1])),a[1:,1]; cr=x*Y-X*y; A=cr.sum()/2
+        q=max(p['polys'],key=lambda q:terrain.area(over(q[0]))); a=over(q[0]); c=georef.center_of([[a]+list(q[1:])]); x,y=a[:-1,0]*math.cos(math.radians(c[1])),a[:-1,1]; X,Y=a[1:,0]*math.cos(math.radians(c[1])),a[1:,1]; cr=x*Y-X*y; A=cr.sum()/2
         if abs(A)<1e-6: return [round(float(c[0]),3),round(float(c[1]),3),.02]
-        cx,cy=((x+X)*cr).sum()/(6*A)/math.cos(math.radians(c[1])),((y+Y)*cr).sum()/(6*A); al=np.concatenate([np.array(q[0],float) for q in p['polys'] if terrain.area(np.array(q[0],float))>terrain.area(a)*.02]); lo=al[:,0].copy()
+        cx,cy=((x+X)*cr).sum()/(6*A)/math.cos(math.radians(c[1])),((y+Y)*cr).sum()/(6*A); al=np.concatenate([over(q[0]) for q in p['polys'] if terrain.area(over(q[0]))>terrain.area(a)*.02]); lo=al[:,0].copy()
         if np.ptp(lo)>180: lo=np.where(lo<0,lo+360,lo)
-        r=max(np.ptp(lo)*math.cos(math.radians(cy)),np.ptp(al[:,1]))/2; return [round(cx,2),round(cy,2),round(float(r),2)]
+        r=max(np.ptp(lo)*math.cos(math.radians(cy)),np.ptp(al[:,1]))/2; return [round((cx+180)%360-180,2),round(cy,2),round(float(r),2)]
     meta['spots']={p['key']:spot(p) for p in P}; json.dump(meta,open(work+'/raw/globe.json','w'))
     print('who',os.path.getsize(out+'/who.bin')//1024,'KB states',os.path.getsize(out+'/states.bin')//1024,'KB',extra[:12])
     # relief

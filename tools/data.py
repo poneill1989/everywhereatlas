@@ -7,6 +7,7 @@ from PIL import Image
 work,book=sys.argv[1:3]; raw=lambda n: json.load(open(f'{work}/raw/{n}.json'))
 P,C,F,FR,R,G,PX=[raw(n) for n in('places','credits','figures','front','relief','globe','pictures')]
 key=lambda p: ('us-' if p['kind']=='state' else '')+p['slug']
+FOUND=json.load(open('tools/found-pictures.json')) # pictures the book left blank, found later on Wikimedia Commons
 norm=lambda s: re.sub(r'[^a-z0-9]','',unicodedata.normalize('NFKD',s).lower())
 # The PDF stores these scripts in drawing order, so they were read by eye from the printed page
 HELLO={'Afghanistan':'ستړی مه شې','Bahrain':'السلام عليكم','Oman':'السلام عليكم','Yemen':'السلام عليكم','Mauritania':'السلام عليكم','Sudan':'السلام عليكم','Pakistan':'السلام علیکم','Kuwait':'هلا والله','Lebanon':'مرحبا، كيفك؟','Maldives':'އައްސަލާމް ޢަލައިކުމް','Palestine':'أهلًا وسهلًا','Saudi Arabia':'حياك الله','Syria':'أهلين','United Arab Emirates':'مرحبا الساع','Algeria':'واش راك','Libya':'شن جوك؟','Morocco':'لاباس؟','Tunisia':'عسلامة'}
@@ -25,6 +26,7 @@ def year(s):
     if not m: return None
     y=int(m[0]); head=t[m.end():]; bce='BCE' in t and not re.search(r'[–-]\s*\d+\s*CE',t) or bool(re.match(r's?\s*BCE',head)); return -y if bce else y
 def size(path): return list(Image.open('public/i/'+path).size) if os.path.exists('public/i/'+path) else None
+found=lambda k: {'by':FOUND[k]['by'],'from':FOUND[k]['page']} if k in FOUND else {}
 fact=lambda p,k: next((b for a,b in p['facts'] if a==k),None)
 fig=lambda p,k: next((f for f in p['figures'] if f['k']==k),None)
 ORDER=['Europe','Asia','Africa','North America','South America','Oceania','The 50 states']
@@ -41,6 +43,7 @@ for i,p in enumerate(P):
         for d,s in(('model',820),('thumb',260)): t=im.copy(); t.thumbnail((s,s),Image.LANCZOS); t.save(f'public/i/{d}/{k}.webp',quality=82,method=5)
     q['flag']=bool(size(f'flag/{k}.webp')); q['map']=size(f'map/{k}.webp'); q['mapS']=size(f'map/{k}-s.webp'); q['model']=size(f'model/{k}.webp'); q['thumb']=size(f'thumb/{k}.webp'); q['flagSize']=size(f'flag/{k}.webp')
     q['pins']=p.get('pins') or []
+    if f'flag/{k}' in FOUND: q['flagBy']=found(f'flag/{k}')
     r=R.get(k)
     if r:
         q['relief']={a:r[a] for a in('w','h','km','lo','hi','slab')}|{'pins':r.get('pins') or [],'tags':[t[:3]+[t[3]] for t in r.get('tags') or []]}
@@ -48,8 +51,8 @@ for i,p in enumerate(P):
         if not n: x=.10*r['km']*1000/max(r['hi']-r['lo'],1); n=round(x) if x>=2 else round(x,1)
         q['relief']['times']=n; q['relief']['computed']=not r.get('times')
     ck=p['name']+' (state)' if state and p['name']+' (state)' in C else p['name']; cr={norm(a):b for a,b in C.get(ck,[])}
-    q['photos']=[{'name':x['name'],'text':x['text'],'img':f'photo/{k}-{j+1}.webp' if size(f'photo/{k}-{j+1}.webp') else None,'by':cr.get(norm(x['name']))} for j,x in enumerate(p['photos'])]
-    q['things']=[{'name':x['name'],'text':x['text'],'where':x['where'],'img':f'thing/{k}-{j+1}.webp' if size(f'thing/{k}-{j+1}.webp') else None,'px':size(f'thing/{k}-{j+1}.webp'),'by':cr.get(norm(x['name']))} for j,x in enumerate(p['things'])]
+    q['photos']=[{'name':x['name'],'text':x['text'],'img':f'photo/{k}-{j+1}.webp' if size(f'photo/{k}-{j+1}.webp') else None,'by':cr.get(norm(x['name']))}|found(f'photo/{k}-{j+1}') for j,x in enumerate(p['photos'])]
+    q['things']=[{'name':x['name'],'text':x['text'],'where':x['where'],'img':f'thing/{k}-{j+1}.webp' if size(f'thing/{k}-{j+1}.webp') else None,'px':size(f'thing/{k}-{j+1}.webp'),'by':cr.get(norm(x['name']))}|found(f'thing/{k}-{j+1}') for j,x in enumerate(p['things'])]
     for t in q['things']:
         if t['img']: things.append([t['name'],i,t['text'],t['img'],*t['px'],{'land':1}.get(t['where'],0)])
     ag=p['ages']; u15=sum(ag['men'][:3])+sum(ag['women'][:3]); o65=sum(ag['men'][13:])+sum(ag['women'][13:]); tot=sum(ag['men'])+sum(ag['women']); q['under15']=round(u15/tot*100,1); q['over65']=round(o65/tot*100,1)
