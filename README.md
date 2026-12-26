@@ -1,7 +1,7 @@
 # Atlas of Everywhere
 
 The website of the book: 197 countries and 50 states on a globe you can turn, each with its own page.
-Node and Express. Everything the pages need is in this folder; a small database keeps the visitor counts and the admin sign-in.
+Node and Express. Everything the site needs is in this folder. No database: Google Analytics keeps the visitor counts.
 
 ## Look at it here
 
@@ -21,7 +21,6 @@ Heroku installs the packages, runs `npm run build` and starts `node server.js` b
 
 ```bash
 heroku create your-app-name
-heroku addons:create heroku-postgresql:essential-0
 git push heroku main
 heroku domains:add atlas.patrickery.com
 heroku certs:auto:enable
@@ -32,18 +31,21 @@ Automatic certificates need a Basic dyno or better.
 
 The push is about 270 MB, mostly maps, so the first one takes a few minutes.
 
-Then choose the admin password: on heroku.com open the app, go to Settings, Config Vars, and add `ADMIN_PASSWORD`
-with at least 12 characters. The site restarts by itself and `/admin` is open to you.
+Two settings go under Settings, Config Vars on heroku.com. The site restarts by itself when you save one.
 
-The database is a paid add-on, the smallest one Heroku sells. The site runs without it, but Heroku wipes the disk at
-least once a day, so the visitor counts and admin settings would be wiped with it. The admin warns you if that is the case.
+- `GA_MEASUREMENT_ID`: the ID of your Google Analytics web stream. It starts with `G-`.
+- `ADMIN_PASSWORD`: at least 12 characters. It opens `/admin`.
+
+Set Google Analytics there and not in the admin: Heroku wipes the disk at least once a day, and what the admin saves
+goes with it. To keep the admin's own counts and settings as well, add Heroku's paid Postgres
+(`heroku addons:create heroku-postgresql:essential-0`). Nothing else has to change.
 
 | Setting | What it does | If you leave it out |
 |---|---|---|
 | `ADMIN_PASSWORD` | The admin password. Changing it resets the password and signs everybody out | The admin stays shut |
-| `DATABASE_URL` | Set by the Postgres add-on | Saves to `storage/` |
+| `DATABASE_URL` | Set by the Postgres add-on, if you want it | Saves to the disk, which Heroku wipes daily |
 | `SITE_URL` | The address used in sharing links and the sitemap. The admin can change it too | `https://atlas.patrickery.com` |
-| `GA_MEASUREMENT_ID` | Turns on Google Analytics. The admin can do this too | Off |
+| `GA_MEASUREMENT_ID` | Turns on Google Analytics. Visitors in Europe are asked first | Off |
 | `TIMEZONE` | Where a day begins and ends in the counts | `America/Los_Angeles` |
 | `TRUST_PROXY_HOPS` | How many servers stand in front of the site. Use 2 if you add Cloudflare | `1` |
 | `VISIT_MONTHS`, `LOG_DAYS`, `SECURITY_DAYS` | How long each is kept | 14 months, 14 days, 30 days |
