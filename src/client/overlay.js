@@ -1,0 +1,14 @@
+// Two places at one scale, the first one loose so you can slide it about.
+import { calm } from './common.js';
+export function overlay(box, a, b) {
+  if (!a.r || !b.r) { const n = !a.r ? a.n : b.n; box.innerHTML = `<p class="cant">${n} is too small a country to put on this table.</p>`; return; }
+  const span = (w) => [w.r[2], w.r[2] * w.r[1] / w.r[0]]; const [aw, ah] = span(a), [bw, bh] = span(b), W = box.clientWidth, H = box.clientHeight, k = Math.min((W * 0.86) / Math.max(aw, bw), (H * 0.84) / Math.max(ah, bh));
+  const one = (w, s, cls) => `<img class="${cls}" src="/i/skin/${w.k}.webp" alt="${w.n}" draggable="false" style="width:${s[0] * k}px;height:${s[1] * k}px;left:${(W - s[0] * k) / 2}px;top:${(H - s[1] * k) / 2}px">`;
+  const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].filter((m) => m * 1.609 * k < W * 0.3).at(-1) ?? 1;
+  box.innerHTML = one(b, span(b), 'under') + one(a, span(a), 'loose') + `<span class="who under-name">${b.n}</span><span class="who loose-name">${a.n}</span><span class="rule" style="width:${step * 1.609 * k}px">${step.toLocaleString('en-US')} mi</span>`;
+  const el = box.querySelector('.loose'), tag = box.querySelector('.loose-name'); let x = 0, y = 0, from = null; el.tabIndex = 0; const put = () => { el.style.transform = `translate(${x}px,${y}px)`; tag.style.transform = `translate(calc(${W / 2 + x}px - 50%),${Math.max(6, H / 2 + y - ah * k / 2 - 30)}px)`; }; const u = box.querySelector('.under-name'); u.style.transform = `translate(calc(${W / 2}px - 50%),${Math.min(H - 30, H / 2 + bh * k / 2 + 8)}px)`;
+  if (!calm) { x = -W * 0.06; y = -H * 0.03; } put();
+  el.addEventListener('pointerdown', (e) => { from = [e.clientX - x, e.clientY - y]; el.setPointerCapture(e.pointerId); el.classList.add('held'); e.preventDefault(); }); el.addEventListener('pointermove', (e) => { if (!from) return; x = Math.max(-W / 2, Math.min(W / 2, e.clientX - from[0])); y = Math.max(-H / 2, Math.min(H / 2, e.clientY - from[1])); put(); }); const up = () => { from = null; el.classList.remove('held'); }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('keydown', (e) => { const d = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] }[e.key]; if (d) { e.preventDefault(); x += d[0]; y += d[1]; put(); } });
+}
+export function verdict(a, b) { const the = (n) => (/^(United|Netherlands|Philippines|Bahamas|Gambia|Maldives|Seychelles|Comoros|Marshall|Solomon|Dominican|Central African|DR Congo)/.test(n) ? `the ${n}` : n), cap = (s) => s[0].toUpperCase() + s.slice(1), q = a.area / b.area, f = (n) => (n < 10 ? n.toFixed(1) : Math.round(n).toLocaleString('en-US')); return q > 0.95 && q < 1.05 ? `${cap(the(a.n))} and ${the(b.n)} are almost exactly the same size.` : q >= 1 ? `${cap(the(a.n))} is ${f(q)} times the size of ${the(b.n)}.` : `${cap(the(a.n))} would fit into ${the(b.n)} ${f(1 / q)} times.`; }
